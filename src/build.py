@@ -68,16 +68,4 @@ window.APP_CONFIG = {
   googleMapsKey: ""    // 門牌定位：Google Maps API 金鑰
 };
 """)
-open(out+'/firestore.rules','w').write("""rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    // 只有知道家庭代碼的人才讀寫得到；不能列出所有家庭
-    match /families/{fam}/items/{id} {
-      allow read, write: if fam.size() >= 14 && (request.resource == null || request.resource.size() < 30);
-    }
-    match /families/{fam}/meta/{id} {
-      allow read, write: if fam.size() >= 14;
-    }
-  }
-}
-""")
+
