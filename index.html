@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="工作助手">
+<meta name="theme-color" content="#eef1f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12171d" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+<title>工作助手</title>
+<style>
+/* Layout: one-column phone tool. Sticky search bar, filter chips, item rows with big −/+ buttons, bottom sheet for editing. */
+:root{
+  --bg:#eef1f4; --surface:#ffffff; --fg:#1a222b; --muted:#5d6875; --line:#d6dce3;
+  --accent:#e59a10; --accent-ink:#2a1c00; --accent-soft:#fdf0d6;
+  --steel:#2f4a63; --steel-soft:#e1e9f1; --danger:#c23a2b; --danger-soft:#fbe3df; --ok:#2e7d4f;
+  --font:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12171d; --surface:#1b222a; --fg:#e7ecf1; --muted:#9aa6b3; --line:#2c3640;
+  --accent:#f0aa2a; --accent-ink:#1d1300; --accent-soft:#3a2c10;
+  --steel:#a9c4dd; --steel-soft:#233241; --danger:#ff7a69; --danger-soft:#43221e; --ok:#6fcf97; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12171d; --surface:#1b222a; --fg:#e7ecf1; --muted:#9aa6b3; --line:#2c3640;
+  --accent:#f0aa2a; --accent-ink:#1d1300; --accent-soft:#3a2c10;
+  --steel:#a9c4dd; --steel-soft:#233241; --danger:#ff7a69; --danger-soft:#43221e; --ok:#6fcf97; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{background:var(--bg)}
+body{color:var(--fg);font-family:var(--font);font-size:16px;line-height:1.45;-webkit-tap-highlight-color:transparent;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 120px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:14px 10px;display:grid;gap:10px}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+h1{font-size:1.35rem;margin:0;letter-spacing:.02em}
+.total{font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.search{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:0 12px}
+.search input{flex:1;min-width:0;border:0;background:transparent;padding:11px 0;outline:none;font-size:16px}
+.search svg{flex:none;color:var(--muted)}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;margin-inline:-2px;padding-inline:2px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;font-size:.9rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip .n{color:var(--muted);margin-left:4px;font-size:.8rem}
+.chip[aria-pressed="true"]{background:var(--steel);border-color:var(--steel);color:var(--bg)}
+.chip[aria-pressed="true"] .n{color:inherit;opacity:.75}
+.chip.tag{font-size:.82rem;padding:4px 11px}
+.chip.tag[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.label{flex:none;white-space:nowrap;font-size:.72rem;letter-spacing:.08em;color:var(--muted)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.85rem;color:var(--muted);padding-block:4px 8px}
+.linkbtn{border:0;background:none;color:var(--steel);padding:4px 0;font-size:.85rem;text-decoration:underline;text-underline-offset:3px}
+.list{display:grid;gap:8px}
+.item{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 12px 12px 14px;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
+.item.low{border-color:var(--danger);box-shadow:inset 4px 0 0 var(--danger)}
+.info{min-width:0;display:grid;gap:4px;text-align:left;border:0;background:none;padding:0}
+.name{font-weight:600;font-size:1.02rem;overflow-wrap:anywhere}
+.meta{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;font-size:.78rem;color:var(--muted)}
+.cat{background:var(--steel-soft);color:var(--steel);border-radius:6px;padding:1px 7px;font-weight:600}
+.t{border:1px solid var(--line);border-radius:6px;padding:0 6px}
+.warn{color:var(--danger);font-weight:600}
+.qty{display:flex;align-items:center;gap:6px}
+.qty button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:1.4rem;line-height:1;display:grid;place-items:center}
+.qty button.plus{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.qty button:active{transform:scale(.94)}
+.num{min-width:3.2ch;text-align:center;font-family:var(--mono);font-size:1.3rem;font-weight:700;font-variant-numeric:tabular-nums;border:0;background:none;padding:0 2px}
+.unit{display:block;font-family:var(--font);font-size:.7rem;font-weight:400;color:var(--muted)}
+.empty{text-align:center;color:var(--muted);padding:40px 12px;display:grid;gap:10px;justify-items:center}
+.fab{position:fixed;z-index:6;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));
+  border:0;border-radius:16px;background:var(--steel);color:var(--bg);padding:14px 20px;font-weight:700;font-size:1rem;box-shadow:0 6px 18px rgba(0,0,0,.22)}
+.notice{background:var(--accent-soft);border-radius:12px;padding:10px 12px;font-size:.85rem;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+/* sheet */
+.scrim{position:fixed;inset:0;z-index:20;background:rgba(10,14,18,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:640px;max-height:92%;overflow:auto;background:var(--surface);border-radius:18px 18px 0 0;
+  padding:18px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:grid;gap:14px}
+.sheet h2{margin:0;font-size:1.15rem}
+.field{display:grid;gap:6px}
+.field label{font-size:.85rem;color:var(--muted)}
+.field input,.field select,.field textarea{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:11px 12px;font-size:16px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row2>*{min-width:0}
+.pick{display:flex;flex-wrap:wrap;gap:6px}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.btn{flex:1;border-radius:12px;padding:13px 16px;font-weight:700;border:1px solid var(--line);background:var(--bg)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--danger);background:var(--danger-soft);border-color:transparent}
+.hint{font-size:.78rem;color:var(--muted)}
+.suggest{background:var(--steel-soft);border-radius:10px;padding:8px 10px;font-size:.85rem;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.suggest b{color:var(--steel)}
+.suggest .t{background:var(--surface)}
+.suggest .linkbtn{margin-left:auto}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:.88rem}
+
+.home{min-height:70vh;display:grid;align-content:center;gap:14px;padding-block:32px}
+.home h1{font-size:1.6rem}
+.home p{margin:0;color:var(--muted)}
+.tile{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px;text-decoration:none;color:inherit}
+.tile .ic{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:var(--steel);color:var(--bg)}
+.tile.r .ic{background:var(--accent);color:var(--accent-ink)}
+.tile b{font-size:1.15rem;display:block;color:var(--fg)}
+.tile span{font-size:.85rem;color:var(--muted)}
+.tile .go{font-size:1.4rem;color:var(--muted)}
+.back{border:0;background:none;color:var(--steel);font-weight:600;padding:4px 0;font-size:.95rem}
+.top .left{display:flex;align-items:baseline;gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px}
+.addrow{display:flex;gap:8px}
+.addrow input{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:11px 12px;font-size:16px}
+.addrow .btn{flex:none}
+.stops{display:grid;gap:6px}
+.stop{display:flex;align-items:center;gap:8px;background:var(--bg);border-radius:10px;padding:8px 10px}
+.stop .nm{flex:1;min-width:0;overflow-wrap:anywhere}
+.stop select{border:1px solid var(--danger);border-radius:8px;background:var(--surface);padding:4px 6px;font-size:14px}
+.x{border:0;background:none;color:var(--muted);font-size:1.2rem;width:32px;height:32px}
+.sec{font-size:.8rem;color:var(--muted);letter-spacing:.04em}
+.legs{display:grid;gap:0}
+.leg{display:grid;grid-template-columns:34px 1fr;gap:10px}
+.leg .dot{display:grid;justify-items:center;grid-template-rows:auto 1fr}
+.leg .dot i{width:28px;height:28px;border-radius:50%;background:var(--steel);color:var(--bg);font-style:normal;font-weight:700;display:grid;place-items:center;font-size:.85rem;font-variant-numeric:tabular-nums}
+.leg.end .dot i,.leg.start .dot i{background:var(--accent);color:var(--accent-ink)}
+.leg .dot s{width:2px;background:var(--line);margin-block:2px}
+.leg .body{padding-bottom:14px;min-width:0}
+.leg .body b{display:block}
+.leg .tm{font-size:.82rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.leg .tm a{color:var(--steel)}
+.sum{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sum .big{font-size:1.4rem;font-weight:700;font-variant-numeric:tabular-nums}
+a.btn{text-align:center;text-decoration:none;display:block}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two>*{min-width:0}
+.two input{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;font-size:16px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+
+<div id="vInv" hidden>
+<div class="wrap">
+  <header>
+    <div class="top"><div class="left"><a class="back" href="#home">‹ 首頁</a><h1>庫存盤點</h1></div><span class="total" id="total"></span></div>
+    <div class="search">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="搜尋名稱、型號、標籤…" autocomplete="off" aria-label="搜尋">
+    </div>
+    <div class="chips" id="cats" role="group" aria-label="分類"></div>
+    <div class="chips" id="tags" role="group" aria-label="標籤"></div>
+  </header>
+
+  <div id="notice"></div>
+  <div class="bar"><span id="count"></span><button class="linkbtn" id="lowOnly" aria-pressed="false">只看不足</button></div>
+  <main class="list" id="list"></main>
+</div>
+
+<button class="fab" id="add">＋ 新增品項</button>
+</div>
+
+<div class="wrap" id="vHome" hidden>
+  <div class="home">
+    <div><h1>今天要做什麼？</h1><p id="homeDate"></p></div>
+    <a class="tile" href="#inventory"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg></span><span><b>庫存盤點</b><span id="homeInv">零件、發電機、電瓶數量</span></span><span class="go">›</span></a>
+    <a class="tile r" href="#route"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/></svg></span><span><b>路線規劃</b><span id="homeRoute">輸入今天要去的地方，排出最順路的走法</span></span><span class="go">›</span></a>
+    <div id="syncCard"></div>
+  </div>
+</div>
+
+<div class="wrap" id="vRoute" hidden>
+  <header>
+    <div class="top"><div class="left"><a class="back" href="#home">‹ 首頁</a><h1>今日路線</h1></div><span class="total" id="rDate"></span></div>
+  </header>
+  <div style="display:grid;gap:12px">
+    <div class="card">
+      <div class="two">
+        <div class="field"><label for="rStart">出發地</label><input id="rStart" placeholder="地名或地址"></div>
+        <div class="field"><label for="rEnd">最後回到</label><input id="rEnd" placeholder="地名或地址"></div>
+      </div>
+      <div class="sec">今天要去的地方</div>
+      <form class="addrow" id="rForm"><input id="rIn" placeholder="輸入地名或完整地址" autocomplete="off" enterkeyhint="done"><button class="btn primary" type="submit">加入</button></form>
+      <div class="stops" id="rStops"></div>
+      <div id="rChips"></div>
+    </div>
+    <div class="card" id="rResult" hidden></div>
+  </div>
+</div>
+
+<div id="sheetHost"></div>
+<div id="toastHost"></div>
+
+<script>
+(function(){
+const KEY='inv.v1';
+const DEFAULT_CATS=['零件','發電機','電瓶','其他'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+const SAMPLE=[
+  {name:'空氣濾芯',cat:'零件',tags:['濾芯','本田'],qty:12,unit:'個',min:5,note:'GX390 用'},
+  {name:'火星塞 BPR6ES',cat:'零件',tags:['點火'],qty:3,unit:'個',min:6,note:''},
+  {name:'機油 10W-30',cat:'零件',tags:['油品'],qty:8,unit:'瓶',min:4,note:'1L 裝'},
+  {name:'汽油發電機 3kW',cat:'發電機',tags:['汽油','可攜式'],qty:2,unit:'台',min:1,note:''},
+  {name:'柴油發電機 10kVA',cat:'發電機',tags:['柴油'],qty:1,unit:'台',min:1,note:'倉庫 B 區'},
+  {name:'12V 100Ah 深循環電瓶',cat:'電瓶',tags:['12V','鉛酸'],qty:6,unit:'顆',min:4,note:''},
+  {name:'12V 7Ah 啟動電瓶',cat:'電瓶',tags:['12V','啟動'],qty:0,unit:'顆',min:2,note:''}
+];
+
+function load(){
+  try{const raw=localStorage.getItem(KEY); if(raw) return JSON.parse(raw);}catch(e){}
+  return {items:SAMPLE.map(x=>({...x,id:uid(),sample:true,updated:Date.now()})),cats:DEFAULT_CATS.slice(),sampleShown:true};
+}
+let db=load();
+function save(local){try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){toast('無法儲存在這支手機上（可能是私密瀏覽模式）');}
+  if(!local&&window.__sync)window.__sync.push(db);}
+
+const state={cat:'全部',tags:new Set(),q:'',low:false};
+
+function isLow(it){return it.min>0 && it.qty<it.min;}
+function allTags(){const m=new Map();db.items.forEach(it=>it.tags.forEach(t=>m.set(t,(m.get(t)||0)+1)));return [...m.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'zh-Hant'));}
+function matches(it){
+  if(state.cat!=='全部' && it.cat!==state.cat) return false;
+  for(const t of state.tags) if(!it.tags.includes(t)) return false;
+  if(state.low && !isLow(it)) return false;
+  const q=state.q.trim().toLowerCase();
+  if(q){const hay=[it.name,it.cat,it.note,...it.tags].join(' ').toLowerCase(); if(!q.split(/\s+/).every(w=>hay.includes(w))) return false;}
+  return true;
+}
+
+function render(){
+  // categories
+  const counts={}; db.items.forEach(it=>counts[it.cat]=(counts[it.cat]||0)+1);
+  const cats=['全部',...db.cats];
+  $('#cats').innerHTML=cats.map(c=>`<button class="chip" data-cat="${esc(c)}" aria-pressed="${state.cat===c}">${esc(c)}<span class="n">${c==='全部'?db.items.length:(counts[c]||0)}</span></button>`).join('');
+  // tags
+  const tags=allTags();
+  [...state.tags].forEach(t=>{if(!tags.some(x=>x[0]===t)) state.tags.delete(t);});
+  $('#tags').innerHTML=tags.length?`<span class="label" style="align-self:center">標籤</span>`+tags.map(([t])=>`<button class="chip tag" data-tag="${esc(t)}" aria-pressed="${state.tags.has(t)}">#${esc(t)}</button>`).join(''):'';
+  // notice
+  $('#notice').innerHTML=db.items.some(i=>i.sample)?`<div class="notice"><span>目前顯示的是<b>範例資料</b>，可以先試按看看。</span><button class="linkbtn" id="clearSample">清除範例，開始用</button></div>`:'';
+  // list
+  const shown=db.items.filter(matches).sort((a,b)=>(isLow(b)-isLow(a))||a.cat.localeCompare(b.cat,'zh-Hant')||a.name.localeCompare(b.name,'zh-Hant'));
+  const lowN=db.items.filter(isLow).length;
+  $('#total').textContent=`${db.items.length} 項・${lowN} 項不足`;
+  $('#count').textContent=`顯示 ${shown.length} 項`;
+  $('#lowOnly').setAttribute('aria-pressed',state.low); $('#lowOnly').textContent=state.low?'顯示全部':`只看不足（${lowN}）`;
+  if(!shown.length){
+    $('#list').innerHTML=db.items.length?`<div class="empty">沒有符合條件的品項。<button class="linkbtn" id="resetF">清除篩選</button></div>`
+      :`<div class="empty"><b>還沒有任何品項</b>按右下角「＋ 新增品項」加入第一筆，例如：火星塞、3kW 發電機、12V 電瓶。</div>`;
+    return;
+  }
+  $('#list').innerHTML=shown.map(it=>`
+    <div class="item${isLow(it)?' low':''}" data-id="${it.id}">
+      <button class="info" data-edit="${it.id}" aria-label="編輯 ${esc(it.name)}">
+        <span class="name">${esc(it.name)}</span>
+        <span class="meta"><span class="cat">${esc(it.cat)}</span>${it.tags.map(t=>`<span class="t">#${esc(t)}</span>`).join('')}
+        ${isLow(it)?`<span class="warn">低於安全量 ${it.min}</span>`:''}</span>
+        ${it.note?`<span class="meta">${esc(it.note)}</span>`:''}
+      </button>
+      <div class="qty">
+        <button data-dec="${it.id}" aria-label="減少">−</button>
+        <button class="num" data-set="${it.id}" aria-label="輸入數量">${it.qty}<span class="unit">${esc(it.unit||'')}</span></button>
+        <button class="plus" data-inc="${it.id}" aria-label="增加">＋</button>
+      </div>
+    </div>`).join('');
+}
+
+function find(id){return db.items.find(i=>i.id===id);}
+function change(id,d){const it=find(id); if(!it) return; it.qty=Math.max(0,it.qty+d); it.updated=Date.now(); save(); render();}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.cat!==undefined){state.cat=b.dataset.cat;render();}
+  else if(b.dataset.tag!==undefined){const t=b.dataset.tag; state.tags.has(t)?state.tags.delete(t):state.tags.add(t); render();}
+  else if(b.dataset.inc) change(b.dataset.inc,1);
+  else if(b.dataset.dec) change(b.dataset.dec,-1);
+  else if(b.dataset.set) openQty(b.dataset.set);
+  else if(b.dataset.edit) openEdit(find(b.dataset.edit));
+  else if(b.id==='add') openEdit(null);
+  else if(b.id==='lowOnly'){state.low=!state.low;render();}
+  else if(b.id==='resetF'){state.cat='全部';state.tags.clear();state.q='';state.low=false;$('#q').value='';render();}
+  else if(b.id==='clearSample'){db.items=db.items.filter(i=>!i.sample);save();render();toast('已清除範例資料');}
+});
+$('#q').addEventListener('input',e=>{state.q=e.target.value;render();});
+
+/* ---------- sheets ---------- */
+function closeSheet(){$('#sheetHost').innerHTML='';}
+function sheet(html,onReady){
+  $('#sheetHost').innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
+  $('#scrim').addEventListener('click',e=>{if(e.target.id==='scrim') closeSheet();});
+  onReady&&onReady();
+}
+
+function openQty(id){
+  const it=find(id); if(!it) return;
+  sheet(`<h2>${esc(it.name)}</h2>
+    <div class="field"><label for="qv">目前數量（${esc(it.unit||'')}）</label><input id="qv" type="number" inputmode="numeric" min="0" value="${it.qty}"></div>
+    <div class="field"><label for="qd">或一次加減（例如 進貨 +20、出貨 -3）</label><input id="qd" type="text" inputmode="text" placeholder="+20 或 -3"></div>
+    <div class="actions"><button class="btn" id="cx">取消</button><button class="btn primary" id="ok">儲存</button></div>`,()=>{
+    const qv=$('#qv'); qv.focus(); qv.select();
+    $('#cx').onclick=closeSheet;
+    $('#ok').onclick=()=>{
+      const d=$('#qd').value.trim(); let n=parseInt(qv.value,10);
+      if(d){const v=parseInt(d.replace(/\s/g,''),10); if(isNaN(v)){toast('加減請輸入像 +20 或 -3 的數字');return;} n=it.qty+v;}
+      if(isNaN(n)){toast('請輸入數字');return;}
+      it.qty=Math.max(0,n); it.updated=Date.now(); save(); closeSheet(); render(); toast(`${it.name}：${it.qty} ${it.unit||''}`);
+    };
+  });
+}
+
+/* ---------- 自動分類：關鍵字字典 + 記住使用者的選擇 ---------- */
+// w = 權重：分類以權重最高的關鍵字為準（例如「發電機皮帶」歸零件，不歸發電機）
+const DICT=[
+  // 零件
+  ['皮帶','零件',['皮帶','傳動'],3],['V型帶','零件',['皮帶','傳動'],3],['鏈條','零件',['傳動'],3],['齒輪','零件',['傳動'],3],['離合器','零件',['傳動'],3],
+  ['火星塞','零件',['點火'],3],['點火線圈','零件',['點火'],3],['高壓線','零件',['點火'],3],
+  ['空氣濾','零件',['濾芯','空氣'],3],['機油濾','零件',['濾芯','機油'],3],['柴油濾','零件',['濾芯','燃油'],3],['燃油濾','零件',['濾芯','燃油'],3],['汽油濾','零件',['濾芯','燃油'],3],
+  ['濾芯','零件',['濾芯'],3],['濾網','零件',['濾芯'],3],['濾清器','零件',['濾芯'],3],
+  ['機油','零件',['油品'],2.5],['齒輪油','零件',['油品'],3],['潤滑油','零件',['油品'],3],['黃油','零件',['油品'],3],
+  ['冷卻液','零件',['冷卻'],3],['水箱精','零件',['冷卻'],3],['水箱','零件',['冷卻'],3],['水泵','零件',['冷卻'],3],['風扇','零件',['冷卻'],3],
+  ['軸承','零件',['軸承'],3],['培林','零件',['軸承'],3],
+  ['螺絲','零件',['五金'],3],['螺帽','零件',['五金'],3],['華司','零件',['五金'],3],['彈簧','零件',['五金'],3],
+  ['油封','零件',['密封'],3],['O型環','零件',['密封'],3],['O環','零件',['密封'],3],['墊片','零件',['密封'],3],['墊圈','零件',['密封'],3],
+  ['化油器','零件',['燃油'],3],['油管','零件',['燃油'],3],['噴油嘴','零件',['燃油'],3],['油泵','零件',['燃油'],3],['油箱蓋','零件',['燃油'],3],
+  ['繼電器','零件',['電器'],3],['保險絲','零件',['電器'],3],['AVR','零件',['電器','穩壓'],3],['穩壓器','零件',['電器','穩壓'],3],['碳刷','零件',['電器'],3],['電刷','零件',['電器'],3],
+  ['啟動馬達','零件',['啟動','電器'],3],['拉繩','零件',['啟動'],3],['啟動繩','零件',['啟動'],3],['開關','零件',['電器'],3],['插座','零件',['電器'],3],['電線','零件',['電器'],3],['接頭','零件',['電器'],2.5],['線圈','零件',['電器'],2.5],
+  ['消音器','零件',['排氣'],3],['排氣管','零件',['排氣'],3],['腳輪','零件',['配件'],3],['輪子','零件',['配件'],3],['避震','零件',['配件'],3],
+  ['電瓶夾','零件',['電器','電瓶配件'],3.5],['電瓶線','零件',['電器','電瓶配件'],3.5],['電瓶樁頭','零件',['電瓶配件'],3.5],
+  // 發電機
+  ['發電機','發電機',[],1],['發電組','發電機',[],1],['汽油','',['汽油'],0],['柴油','',['柴油'],0],['變頻','',['變頻'],0],['靜音','',['靜音'],0],
+  ['手提','',['可攜式'],0],['可攜','',['可攜式'],0],['三相','',['三相'],0],['單相','',['單相'],0],
+  // 電瓶
+  ['電瓶','電瓶',[],2],['蓄電池','電瓶',[],2],['電池','電瓶',[],2],['鋰鐵','',['鋰電'],0],['鋰','',['鋰電'],0],['鉛酸','',['鉛酸'],0],['深循環','',['深循環'],0],['免保養','',['免保養'],0],
+  ['充電器','其他',['充電'],2.5],
+  // 品牌
+  ['本田','',['本田'],0],['HONDA','',['本田'],0],['山葉','',['山葉'],0],['YAMAHA','',['山葉'],0],['洋馬','',['洋馬'],0],['YANMAR','',['洋馬'],0],
+  ['久保田','',['久保田'],0],['KUBOTA','',['久保田'],0],['NGK','',['NGK'],0],['湯淺','',['湯淺'],0],['YUASA','',['湯淺'],0],['統力','',['統力'],0],['GS','',['GS'],0]
+];
+function suggest(name){
+  const n=name.trim(); if(!n) return null;
+  const up=n.toUpperCase(); const learned=db.learn||{};
+  let best=null; const tags=[]; const add=t=>{if(t&&!tags.includes(t)) tags.push(t);};
+  // 1. 你之前存過的選擇優先（名稱裡有學過的字）
+  const lk=Object.keys(learned).filter(k=>k.length>=2&&up.includes(k.toUpperCase())).sort((a,b)=>b.length-a.length);
+  lk.forEach(k=>{const L=learned[k]; if(!best) best={cat:L.cat,w:99,src:'learn'}; L.tags.forEach(add);});
+  // 2. 內建字典
+  DICT.forEach(([k,cat,ts,w])=>{ if(up.includes(k.toUpperCase())){ ts.forEach(add); if(cat&&(!best||w>best.w)) best={cat,w,src:'dict'}; }});
+  // 3. 電壓（12V、24V…）
+  const v=n.match(/(\d+)\s*[vV](?![a-zA-Z])/); if(v) add(v[1]+'V');
+  if(!best&&!tags.length) return null;
+  return {cat:best?best.cat:'',tags,learned:lk.length>0};
+}
+function learn(name,cat,tags){
+  db.learn=db.learn||{};
+  const up=name.toUpperCase();
+  db.learn[name]={cat,tags};
+  // 同時記在名稱中出現的字典關鍵字上，例如存「發電機皮帶 A-32」→ 之後只要有「皮帶」也用同樣標籤
+  DICT.forEach(([k,c,ts,w])=>{ if(w>=2.5&&up.includes(k.toUpperCase())) db.learn[k]={cat,tags:tags.filter(t=>!/^\d+V$/.test(t))}; });
+}
+
+function openEdit(it){
+  const isNew=!it; it=it||{name:'',cat:state.cat!=='全部'?state.cat:db.cats[0],tags:[...state.tags],qty:0,unit:'個',min:0,note:''};
+  const known=allTags().map(x=>x[0]);
+  sheet(`<h2>${isNew?'新增品項':'編輯品項'}</h2>
+    <div class="field"><label for="fn">名稱／型號</label><input id="fn" value="${esc(it.name)}" placeholder="例如：火星塞 BPR6ES、發電機皮帶"><div id="sg"></div></div>
+    <div class="row2">
+      <div class="field"><label for="fc">分類</label><select id="fc">${db.cats.map(c=>`<option${c===it.cat?' selected':''}>${esc(c)}</option>`).join('')}<option value="__new">＋ 新分類…</option></select></div>
+      <div class="field"><label for="fu">單位</label><input id="fu" value="${esc(it.unit)}" placeholder="個／台／顆"></div>
+    </div>
+    <div class="field" id="newCatF" hidden><label for="fnc">新分類名稱</label><input id="fnc" placeholder="例如：工具"></div>
+    <div class="row2">
+      <div class="field"><label for="fq">數量</label><input id="fq" type="number" inputmode="numeric" min="0" value="${it.qty}"></div>
+      <div class="field"><label for="fm">安全量（低於會提醒）</label><input id="fm" type="number" inputmode="numeric" min="0" value="${it.min||0}"></div>
+    </div>
+    <div class="field"><label for="ft">標籤（用空格或逗號分開）</label><input id="ft" value="${esc(it.tags.join(' '))}" placeholder="例如：12V 鉛酸 倉庫A">
+      ${known.length?`<div class="pick">${known.map(t=>`<button type="button" class="chip tag" data-addtag="${esc(t)}">#${esc(t)}</button>`).join('')}</div><span class="hint">點一下可加入現有標籤</span>`:''}</div>
+    <div class="field"><label for="fo">備註</label><input id="fo" value="${esc(it.note)}" placeholder="存放位置、適用機型…"></div>
+    <div class="actions">${isNew?'':'<button class="btn danger" id="del">刪除</button>'}<button class="btn" id="cx">取消</button><button class="btn primary" id="ok">${isNew?'新增':'儲存'}</button></div>
+    <div id="delConfirm"></div>`,()=>{
+    if(isNew) $('#fn').focus();
+    // 自動分類：新增時，在你還沒自己改過分類或標籤之前，會自動帶入；之後改成顯示「套用」按鈕
+    let touched=!isNew;
+    $('#fc').addEventListener('change',()=>touched=true); $('#ft').addEventListener('input',()=>touched=true);
+    const showSg=()=>{
+      const s=suggest($('#fn').value);
+      if(!s){$('#sg').innerHTML='';return;}
+      const apply=()=>{ if(s.cat&&db.cats.includes(s.cat)) $('#fc').value=s.cat; $('#newCatF').hidden=true;
+        const cur=touched?parseTags($('#ft').value):[]; s.tags.forEach(t=>{if(!cur.includes(t)) cur.push(t);}); $('#ft').value=cur.join(' '); };
+      const desc=`${s.cat?`<b>${esc(s.cat)}</b>`:''}${s.tags.map(t=>`<span class="t">#${esc(t)}</span>`).join('')}`;
+      if(!touched){ apply(); $('#sg').innerHTML=`<div class="suggest" style="margin-top:6px"><span>已自動帶入${s.learned?'（依你之前的設定）':''}：</span>${desc}<span class="hint">不對可直接修改</span></div>`; }
+      else { $('#sg').innerHTML=`<div class="suggest" style="margin-top:6px"><span>建議：</span>${desc}<button type="button" class="linkbtn" id="sgApply">套用</button></div>`; $('#sgApply').onclick=()=>{apply();toast('已套用建議');}; }
+    };
+    $('#fn').addEventListener('input',showSg);
+    $('#fc').onchange=e=>{$('#newCatF').hidden=e.target.value!=='__new';};
+    document.querySelectorAll('[data-addtag]').forEach(b=>b.onclick=()=>{const cur=parseTags($('#ft').value); if(!cur.includes(b.dataset.addtag)) cur.push(b.dataset.addtag); $('#ft').value=cur.join(' '); touched=true;});
+    $('#cx').onclick=closeSheet;
+    if(!isNew) $('#del').onclick=()=>{
+      $('#delConfirm').innerHTML=`<div class="notice" style="background:var(--danger-soft)"><span>確定刪除「${esc(it.name)}」？</span><button class="btn danger" id="del2" style="flex:none">確定刪除</button></div>`;
+      $('#del2').onclick=()=>{db.items=db.items.filter(x=>x.id!==it.id);save();closeSheet();render();toast('已刪除');};
+    };
+    $('#ok').onclick=()=>{
+      const name=$('#fn').value.trim(); if(!name){toast('請輸入名稱');$('#fn').focus();return;}
+      let cat=$('#fc').value;
+      if(cat==='__new'){cat=$('#fnc').value.trim(); if(!cat){toast('請輸入新分類名稱');return;} if(!db.cats.includes(cat)) db.cats.push(cat);}
+      const data={name,cat,unit:$('#fu').value.trim(),qty:Math.max(0,parseInt($('#fq').value,10)||0),min:Math.max(0,parseInt($('#fm').value,10)||0),tags:parseTags($('#ft').value),note:$('#fo').value.trim(),updated:Date.now()};
+      if(isNew) db.items.push({id:uid(),...data}); else {Object.assign(it,data); delete it.sample;}
+      learn(name,cat,data.tags);
+      save(); closeSheet(); render(); toast(isNew?'已新增':'已儲存');
+    };
+  });
+}
+function parseTags(s){return [...new Set(s.split(/[\s,，、#]+/).map(x=>x.trim()).filter(Boolean))];}
+
+let tt;
+function toast(msg){$('#toastHost').innerHTML=`<div class="toast" role="status">${esc(msg)}</div>`;clearTimeout(tt);tt=setTimeout(()=>$('#toastHost').innerHTML='',2200);}
+
+render();
+// 給家人同步用：雲端資料進來時更新畫面
+window.__inv={getDb:()=>db,apply(items,meta){db.items=items;if(meta){if(meta.cats)db.cats=meta.cats;if(meta.learn)db.learn=meta.learn;}save(true);render();},toast};
+})();
+</script>
+
+<script>
+(function(){
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='route.v1';
+/* ---- 地名座標（約略位置，用來估算順序，不是精確地址） ---- */
+const P={台北:[25.047,121.517],信義:[25.033,121.564],內湖:[25.083,121.589],士林:[25.093,121.526],北投:[25.132,121.501],南港:[25.055,121.607],
+新北:[25.012,121.465],板橋:[25.011,121.462],新莊:[25.036,121.450],三重:[25.062,121.487],中和:[24.999,121.499],永和:[25.008,121.516],土城:[24.972,121.443],汐止:[25.067,121.661],淡水:[25.169,121.441],林口:[25.077,121.391],樹林:[24.991,121.420],三峽:[24.934,121.369],新店:[24.968,121.540],五股:[25.083,121.438],泰山:[25.059,121.431],鶯歌:[24.955,121.355],瑞芳:[25.109,121.806],
+基隆:[25.128,121.741],桃園:[24.993,121.301],中壢:[24.957,121.225],平鎮:[24.946,121.218],龜山:[24.993,121.338],蘆竹:[25.046,121.292],大園:[25.064,121.200],楊梅:[24.908,121.146],八德:[24.928,121.284],大溪:[24.880,121.287],觀音:[25.033,121.083],
+新竹:[24.804,120.971],竹北:[24.839,121.002],湖口:[24.902,121.044],竹東:[24.737,121.091],新豐:[24.899,120.984],苗栗:[24.560,120.821],頭份:[24.688,120.913],竹南:[24.686,120.873],苑裡:[24.442,120.651],通霄:[24.489,120.677],後龍:[24.615,120.786],
+台中:[24.147,120.674],豐原:[24.252,120.723],大甲:[24.349,120.622],沙鹿:[24.233,120.566],清水:[24.268,120.559],梧棲:[24.255,120.531],太平:[24.126,120.718],大里:[24.099,120.678],烏日:[24.104,120.623],霧峰:[24.062,120.700],潭子:[24.210,120.705],大雅:[24.229,120.648],后里:[24.309,120.711],
+彰化:[24.081,120.538],員林:[23.959,120.573],鹿港:[24.057,120.432],和美:[24.111,120.496],北斗:[23.871,120.520],溪湖:[23.962,120.479],田中:[23.858,120.581],南投:[23.909,120.684],草屯:[23.974,120.680],埔里:[23.968,120.967],竹山:[23.758,120.672],名間:[23.838,120.677],
+雲林:[23.709,120.543],斗六:[23.709,120.543],虎尾:[23.708,120.431],北港:[23.574,120.302],西螺:[23.799,120.465],斗南:[23.679,120.479],麥寮:[23.754,120.252],
+嘉義:[23.480,120.449],民雄:[23.551,120.428],朴子:[23.465,120.247],太保:[23.459,120.333],水上:[23.428,120.400],
+台南:[22.997,120.212],永康:[23.026,120.257],新營:[23.310,120.317],麻豆:[23.182,120.248],善化:[23.132,120.297],仁德:[22.972,120.252],歸仁:[22.967,120.293],安南:[23.047,120.185],新市:[23.079,120.295],佳里:[23.165,120.177],柳營:[23.278,120.311],
+高雄:[22.627,120.301],左營:[22.687,120.307],鳳山:[22.627,120.357],岡山:[22.797,120.295],楠梓:[22.728,120.326],小港:[22.565,120.354],路竹:[22.856,120.262],大寮:[22.605,120.395],仁武:[22.701,120.348],旗山:[22.888,120.483],美濃:[22.898,120.542],林園:[22.501,120.395],
+屏東:[22.669,120.488],潮州:[22.550,120.542],東港:[22.466,120.449],恆春:[22.003,120.744],墾丁:[21.946,120.797],枋寮:[22.367,120.593],內埔:[22.612,120.567],
+台東:[22.756,121.144],關山:[23.047,121.163],池上:[23.098,121.219],成功:[23.100,121.376],太麻里:[22.616,121.006],
+花蓮:[23.992,121.601],吉安:[23.972,121.568],新城:[24.128,121.640],鳳林:[23.745,121.452],光復:[23.669,121.423],玉里:[23.335,121.312],壽豐:[23.869,121.509],
+宜蘭:[24.757,121.753],羅東:[24.677,121.766],礁溪:[24.827,121.773],頭城:[24.859,121.823],蘇澳:[24.596,121.851],冬山:[24.636,121.792],五結:[24.685,121.798],
+中正:[25.032,121.519],大同:[25.063,121.513],中山:[25.064,121.533],松山:[25.050,121.577],大安:[25.026,121.543],萬華:[25.035,121.498],文山:[24.989,121.570],蘆洲:[25.085,121.473],深坑:[25.002,121.616],八里:[25.147,121.400],金山:[25.222,121.637],萬里:[25.179,121.689],龍潭:[24.864,121.216],新屋:[24.972,121.106]};
+const COUNTIES=['基隆','台北','新北','桃園','新竹','苗栗','台中','彰化','南投','雲林','嘉義','台南','高雄','屏東','宜蘭','花蓮','台東'];
+/* ---- 主要道路網（節點間約略開車分鐘數，含國道、蘇花改、南迴、雪隧） ---- */
+const N={基隆:P.基隆,台北:P.台北,板橋:P.板橋,桃園:P.桃園,新竹:P.新竹,苗栗:P.苗栗,台中:P.台中,彰化:P.彰化,南投:P.南投,埔里:P.埔里,斗六:P.斗六,嘉義:P.嘉義,台南:P.台南,高雄:P.高雄,屏東:P.屏東,枋寮:P.枋寮,恆春:P.恆春,台東:P.台東,池上:P.池上,玉里:P.玉里,花蓮:P.花蓮,蘇澳:P.蘇澳,羅東:P.羅東,宜蘭:P.宜蘭};
+const E=[['基隆','台北',30],['台北','板橋',20],['台北','桃園',40],['板橋','桃園',30],['桃園','新竹',40],['新竹','苗栗',35],['苗栗','台中',40],['台中','彰化',25],['台中','南投',35],['彰化','南投',30],['南投','埔里',35],['台中','埔里',50],['彰化','斗六',35],['台中','斗六',50],['斗六','嘉義',30],['嘉義','台南',50],['台南','高雄',40],['高雄','屏東',30],['屏東','枋寮',40],['枋寮','恆春',50],['枋寮','台東',90],['台東','池上',60],['池上','玉里',30],['玉里','花蓮',80],['花蓮','蘇澳',100],['蘇澳','羅東',15],['羅東','宜蘭',15],['宜蘭','台北',50],['基隆','宜蘭',90]];
+const hav=(a,b)=>{const R=6371,r=x=>x*Math.PI/180;const dl=r(b[0]-a[0]),dn=r(b[1]-a[1]);const h=Math.sin(dl/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h));};
+// 節點間最短時間（Floyd）
+const NK=Object.keys(N); const D={};
+NK.forEach(a=>{D[a]={};NK.forEach(b=>D[a][b]=a===b?0:Infinity);});
+E.forEach(([a,b,m])=>{D[a][b]=Math.min(D[a][b],m);D[b][a]=Math.min(D[b][a],m);});
+NK.forEach(k=>NK.forEach(i=>NK.forEach(j=>{if(D[i][k]+D[k][j]<D[i][j])D[i][j]=D[i][k]+D[k][j];})));
+const local=km=>km*1.35/45*60; // 市區／一般道路：直線 ×1.35，時速 45
+function nodesNear(c){return NK.map(k=>[k,hav(c,N[k])]).sort((a,b)=>a[1]-b[1]).slice(0,2);}
+function minutes(a,b){
+  const d=hav(a,b); let best=Infinity;
+  if(d<35) best=local(d);
+  nodesNear(a).forEach(([na,da])=>nodesNear(b).forEach(([nb,db])=>{best=Math.min(best,local(da)+D[na][nb]+local(db));}));
+  return best;
+}
+const norm=s=>s.replace(/臺/g,'台').trim();
+/* ---- 完整地址：拆出 縣市／區／路名 ---- */
+function parseAddr(str){const s=norm(str).replace(/\s+/g,'').replace(/^\d{3,6}/,'').replace(/^台灣省?/,'');
+  const m=s.match(/^([^\d]{2}[市縣])?([^\d]{1,3}?[區鄉鎮市])?([^\d]{1,3}?里)?(\d+鄰)?([^\d]+?(?:路|街|大道)(?:[一二三四五六七八九十]+段)?)?/)||[];
+  return {city:m[1]||'',dist:m[2]||'',road:m[5]||''};}
+const isAddr=s=>!!parseAddr(s).road;
+/* ---- 地址轉座標：OpenStreetMap（免費，每秒最多查一次，結果存在手機裡） ---- */
+const GKEY='geo.v1';let GEO={};try{GEO=JSON.parse(localStorage.getItem(GKEY))||{};}catch(e){}
+const tried=new Set(),failed=new Set();let gQueue=Promise.resolve();
+function geocode(name){const n=norm(name);if(GEO[n]||tried.has(n))return;const a=parseAddr(n);if(!a.road)return;tried.add(n);
+  gQueue=gQueue.then(async()=>{
+    try{const gg=window.__gGeocode?await window.__gGeocode(n):null;
+      if(gg){GEO[n]={c:gg.c,road:gg.exact?'門牌':a.road};try{localStorage.setItem(GKEY,JSON.stringify(GEO));}catch(e){}renderRoute();return;}
+    }catch(e){}
+    try{const q=[a.road,a.dist,a.city].filter(Boolean).join(',');const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),7000);
+      const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=tw&accept-language=zh-TW&q='+encodeURIComponent(q),{signal:ctl.signal});clearTimeout(t);
+      const j=await r.json();
+      if(j&&j[0]){GEO[n]={c:[+j[0].lat,+j[0].lon],road:a.road};try{localStorage.setItem(GKEY,JSON.stringify(GEO));}catch(e){}}else failed.add(n);
+    }catch(e){failed.add(n);}
+    renderRoute();await new Promise(r=>setTimeout(r,1100));});}
+const posOf=(name,key)=>{const g=GEO[norm(name)];return g?g.c:P[key];};
+function stopLabel(name,key){const n=norm(name),g=GEO[n];
+  if(g)return `${key||''}・已定位到${g.road}`;
+  if(isAddr(n))return failed.has(n)?`${key}・約略位置`:`${key}・查地址中…`;
+  return key;}
+function locate(name){const a=parseAddr(name);for(const k of [a.dist.slice(0,-1),a.dist,a.city.slice(0,-1)])if(k&&P[k])return k;
+  const n=norm(name);let hit=null;Object.keys(P).forEach(k=>{if(n.includes(k)&&(!hit||k.length>hit.length))hit=k;});return hit;}
+/* ---- 排順序：8 站以內全部試一遍，超過用最近鄰＋2-opt ---- */
+function optimize(start,end,pts){
+  const n=pts.length; if(!n) return [];
+  const all=[start,...pts,end]; const M=all.map(a=>all.map(b=>minutes(a,b)));
+  const cost=o=>{let c=M[0][o[0]+1];for(let i=1;i<o.length;i++)c+=M[o[i-1]+1][o[i]+1];return c+M[o[o.length-1]+1][n+1];};
+  let best=[...Array(n).keys()],bc=cost(best);
+  if(n<=8){const used=Array(n).fill(false),cur=[];
+    (function rec(){if(cur.length===n){const c=cost(cur);if(c<bc){bc=c;best=cur.slice();}return;}
+      for(let i=0;i<n;i++)if(!used[i]){used[i]=true;cur.push(i);rec();cur.pop();used[i]=false;}})();}
+  else{let cur=[],left=new Set(best),at=0;while(left.size){let b=null,bd=Infinity;left.forEach(i=>{if(M[at][i+1]<bd){bd=M[at][i+1];b=i;}});cur.push(b);left.delete(b);at=b+1;}
+    best=cur;bc=cost(cur);let imp=true;while(imp){imp=false;for(let i=0;i<n-1;i++)for(let j=i+1;j<n;j++){const t=best.slice(0,i).concat(best.slice(i,j+1).reverse(),best.slice(j+1));const c=cost(t);if(c<bc-0.01){best=t;bc=c;imp=true;}}}}
+  return best;
+}
+/* ---- 資料：每天重置，保留昨天的目的地 ---- */
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+function load(){let s=null;try{s=JSON.parse(localStorage.getItem(KEY));}catch(e){}
+  s=s||{date:today(),start:'台北',end:'台北',stops:[],prev:null,recent:[]};
+  if(s.date!==today()){if(s.stops.length)s.prev={date:s.date,stops:s.stops};s.stops=[];s.date=today();save(s);}
+  return s;}
+function save(s){try{localStorage.setItem(KEY,JSON.stringify(s));}catch(e){}}
+let R=load();
+function addStop(name,key){name=name.trim();if(!name)return;
+  if(R.stops.some(s=>s.name===name))return;
+  R.stops.push({name,key:key||locate(name)});
+  R.recent=[name,...R.recent.filter(x=>x!==name)].slice(0,12);save(R);renderRoute();}
+const fmt=m=>{if(m<5)return '不到 5 分';m=Math.round(m/5)*5;const h=Math.floor(m/60),mm=m%60;return h?`${h} 小時${mm?` ${mm} 分`:''}`:`${mm} 分`;};
+const gq=s=>encodeURIComponent(s);
+function renderRoute(){
+  const d=new Date();$('#rDate').textContent=`${d.getMonth()+1}/${d.getDate()}（${'日一二三四五六'[d.getDay()]}）`;
+  if(document.activeElement!==$('#rStart'))$('#rStart').value=R.start;
+  if(document.activeElement!==$('#rEnd'))$('#rEnd').value=R.end;
+  $('#rStops').innerHTML=R.stops.length?R.stops.map((s,i)=>`<div class="stop"><span class="nm">${esc(s.name)}</span>
+    ${s.key?`<span class="hint" style="flex:none;max-width:45%;text-align:right">${esc(stopLabel(s.name,s.key))}</span>`:`<select data-key="${i}" aria-label="選擇地區"><option value="">在哪個縣市？</option>${COUNTIES.map(c=>`<option>${c}</option>`).join('')}</select>`}
+    <button class="x" data-rm="${i}" aria-label="移除">×</button></div>`).join(''):`<div class="hint">還沒有目的地。輸入地名後按「加入」，或從下面選。</div>`;
+  const chips=[];
+  if(R.prev&&R.prev.stops.length){const ps=R.prev.stops.filter(p=>!R.stops.some(s=>s.name===p.name));
+    if(ps.length)chips.push(`<div class="sec" style="margin-top:4px">上次（${esc(R.prev.date.slice(5).replace('-','/'))}）的目的地 <button class="linkbtn" id="rAllPrev">全部帶入</button></div><div class="pick">${ps.map(p=>`<button class="chip tag" data-prev="${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div>`);}
+  const rc=R.recent.filter(x=>!R.stops.some(s=>s.name===x)&&!(R.prev&&R.prev.stops.some(p=>p.name===x)));
+  if(rc.length)chips.push(`<div class="sec" style="margin-top:4px">常去</div><div class="pick">${rc.map(x=>`<button class="chip tag" data-recent="${esc(x)}">${esc(x)}</button>`).join('')}</div>`);
+  $('#rChips').innerHTML=chips.join('');
+  // 結果
+  const sk=locate(R.start),ek=locate(R.end||R.start);const ok=R.stops.filter(s=>s.key);
+  [R.start,R.end||R.start,...ok.map(s=>s.name)].forEach(geocode);
+  const res=$('#rResult');
+  if(!ok.length){res.hidden=true;return;}
+  res.hidden=false;
+  if(!sk||!ek){res.innerHTML=`<div class="warn">找不到出發地或終點的位置，請輸入縣市或鄉鎮名稱，例如「台北」「中壢」。</div>`;return;}
+  const order=optimize(posOf(R.start,sk),posOf(R.end||R.start,ek),ok.map(s=>posOf(s.name,s.key)));const seq=order.map(i=>ok[i]);
+  const pts=[{name:R.start,q:R.start,c:posOf(R.start,sk)},...seq.map(s=>({name:s.name,q:(isAddr(s.name)||norm(s.name).includes(s.key))?s.name:s.key+' '+s.name,c:posOf(s.name,s.key)})),{name:R.end||R.start,q:R.end||R.start,c:posOf(R.end||R.start,ek)}];
+  const approx=[R.start,R.end||R.start,...ok.map(s=>s.name)].filter(x=>isAddr(x)&&failed.has(norm(x))&&!GEO[norm(x)]).length;
+  let total=0;const legs=[];for(let i=1;i<pts.length;i++){const m=minutes(pts[i-1].c,pts[i].c);total+=m;legs.push(m);}
+  const gm=`https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${gq(pts[0].q)}&destination=${gq(pts[pts.length-1].q)}&waypoints=${pts.slice(1,-1).map(p=>gq(p.q)).join('%7C')}`;
+  res.innerHTML=`<div class="sum"><span class="sec">建議順序</span><span>開車約 <span class="big">${fmt(total)}</span></span></div>
+  <div class="legs">${pts.map((p,i)=>{const last=i===pts.length-1;const cls=i===0?'start':last?'end':'';
+    const lab=i===0?'起':last?'終':i;
+    const nav=i>0?`<span>上一站過來約 ${fmt(legs[i-1])}</span><a href="https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${gq(pts[i-1].q)}&destination=${gq(p.q)}" target="_blank" rel="noopener">Google 導航</a><a href="https://maps.apple.com/?saddr=${gq(pts[i-1].q)}&daddr=${gq(p.q)}&dirflg=d" target="_blank" rel="noopener">Apple 地圖</a>`:'';
+    return `<div class="leg ${cls}"><div class="dot"><i>${lab}</i>${last?'':'<s></s>'}</div><div class="body"><b>${esc(p.name)}</b><span class="tm">${nav}</span></div></div>`;}).join('')}</div>
+  <a class="btn primary" href="${gm}" target="_blank" rel="noopener">用 Google 地圖導航全程</a>
+  <span class="hint">時間是依主要道路估算，不含塞車。實際路況以地圖 App 為準。${seq.length>3?'手機版 Google 地圖一次可能只帶得進前幾站，可改用每一段的「Google 導航」。':''}${R.stops.length>ok.length?' 有地點還沒選縣市，先不算進路線。':''}${approx?` 有 ${approx} 個地址查不到確切位置（可能沒有網路），先用所在的區估算，同一區內的先後順序可能不準。`:''}</span>`;
+}
+$('#rForm').addEventListener('submit',e=>{e.preventDefault();addStop($('#rIn').value);$('#rIn').value='';});
+$('#rStart').addEventListener('change',e=>{R.start=e.target.value.trim()||'台北';save(R);renderRoute();});
+$('#rEnd').addEventListener('change',e=>{R.end=e.target.value.trim()||R.start;save(R);renderRoute();});
+$('#vRoute').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.rm!==undefined){R.stops.splice(+b.dataset.rm,1);save(R);renderRoute();}
+  else if(b.dataset.prev){const p=R.prev.stops.find(x=>x.name===b.dataset.prev);addStop(p.name,p.key);}
+  else if(b.dataset.recent)addStop(b.dataset.recent);
+  else if(b.id==='rAllPrev'){R.prev.stops.forEach(p=>{if(!R.stops.some(s=>s.name===p.name))R.stops.push({...p});});save(R);renderRoute();}
+});
+$('#vRoute').addEventListener('change',e=>{if(e.target.dataset.key!==undefined&&e.target.value){R.stops[+e.target.dataset.key].key=e.target.value;save(R);renderRoute();}});
+/* ---- 首頁切換 ---- */
+function show(){const h=location.hash.replace('#','');
+  if(R.date!==today())R=load();
+  $('#vHome').hidden=!!h&&h!=='home'; $('#vInv').hidden=h!=='inventory'; $('#vRoute').hidden=h!=='route';
+  if(h==='route')renderRoute();
+  if(!h||h==='home'){const d=new Date();$('#homeDate').textContent=`${d.getMonth()+1} 月 ${d.getDate()} 日 星期${'日一二三四五六'[d.getDay()]}`;
+    $('#homeRoute').textContent=R.stops.length?`今天 ${R.stops.length} 個目的地：${R.stops.map(s=>s.name).join('、')}`:'輸入今天要去的地方，排出最順路的走法';
+    const t=document.querySelector('#total');$('#homeInv').textContent=t&&t.textContent?t.textContent:'零件、發電機、電瓶數量';}
+  window.scrollTo(0,0);}
+window.addEventListener('hashchange',show);show();
+window.__route={optimize,minutes,locate,P,parseAddr,GEO};
+})();
+</script>
+
+<script src="config.js"></script>
+<script src="sync.js"></script>
+<script>
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
+</script>
+</body>
+</html>
