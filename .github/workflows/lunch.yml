@@ -9,6 +9,9 @@ on:
         description: '要傳的內容（空白就用預設的「辛苦了！要記得準時吃飯喔」）'
         required: false
 
+permissions:
+  contents: write
+
 jobs:
   send:
     runs-on: ubuntu-latest
@@ -23,3 +26,13 @@ jobs:
         env:
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           MSG: ${{ inputs.message }}
+      # GitHub 會停掉 60 天沒有更新的專案的排程，所以每月 1 號自動記一筆，讓提醒不會停
+      - name: 保持排程運作
+        if: github.event_name == 'schedule'
+        run: |
+          if [ "$(TZ=Asia/Taipei date +%d)" = "01" ]; then
+            TZ=Asia/Taipei date '+%Y-%m-%d' > .github/keepalive.txt
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .github/keepalive.txt && git commit -m "保持中午提醒排程運作" && git push
+          fi
