@@ -572,7 +572,7 @@ window.__route={optimize,minutes,locate,P,parseAddr,GEO};
 (function(){
 const el=document.getElementById('wx');if(!el)return;
 const WKEY='wx.v1';
-const CODES={0:'晴天',1:'大致晴朗',2:'多雲',3:'陰天',45:'有霧',48:'有霧',51:'毛毛雨',53:'毛毛雨',55:'毛毛雨',61:'小雨',63:'下雨',65:'大雨',66:'凍雨',67:'凍雨',80:'陣雨',81:'陣雨',82:'大陣雨',95:'雷雨',96:'雷雨',99:'雷雨'};
+const CODES={0:'晴朗',1:'大致晴朗',2:'多雲',3:'陰天',45:'有霧',48:'有霧',51:'毛毛雨',53:'毛毛雨',55:'毛毛雨',61:'小雨',63:'下雨',65:'大雨',66:'凍雨',67:'凍雨',80:'陣雨',81:'陣雨',82:'大陣雨',95:'雷雨',96:'雷雨',99:'雷雨'};
 function draw(d){
   const now=new Date();const hh=now.getHours();
   const hrs=d.hourly.time.map((t,i)=>({h:+t.slice(11,13),day:t.slice(0,10),p:d.hourly.precipitation_probability[i]}));
