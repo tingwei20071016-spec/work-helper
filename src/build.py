@@ -46,7 +46,7 @@ json.dump({"name":"工作助手","short_name":"工作助手","lang":"zh-Hant","s
  "icons":[{"src":"icons/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]},
  open(out+'/manifest.webmanifest','w',encoding='utf-8'),ensure_ascii=False,indent=2)
 open(out+'/sw.js','w').write('''// 離線快取：第一次開啟後，沒有網路也能使用
-const CACHE='inv-v5';
+const CACHE='inv-v6';
 const FILES=['./','./index.html','./manifest.webmanifest','./config.js','./sync.js','./icons/apple-touch-icon.png','./icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)));self.skipWaiting();});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim();});
