@@ -22,7 +22,8 @@ if(CFG.googleMapsKey){
 
 /* ---------- 家人共用庫存 ---------- */
 const FKEY='family.code';
-let code='';try{code=localStorage.getItem(FKEY)||'';}catch(e){}
+const FIXED=CFG.familyCode||''; // 寫在 config.js：全家自動共用，不用輸入代碼
+let code=FIXED;if(!code){try{code=localStorage.getItem(FKEY)||'';}catch(e){}}
 let fs=null,status='off',remote={},remoteMeta=null,unsub=[];
 const enabled=!!(CFG.firebase&&CFG.firebase.projectId);
 const V='10.12.2';
@@ -30,6 +31,7 @@ const V='10.12.2';
 function card(){
   const el=$('#syncCard'); if(!el||!enabled) return;
   const txt={off:'還沒加入家庭，庫存只存在這支手機。',connecting:'連線中…',on:'已和家人同步',offline:'目前沒有網路，改動會在連上網路後自動同步',error:'同步失敗，請稍後再試'}[status];
+  if(FIXED){el.innerHTML=`<div class="tile" style="grid-template-columns:1fr"><span><b>家人共用</b><span>${esc(txt)}</span></span></div>`;return;}
   el.innerHTML=`<button class="tile" id="syncOpen" style="width:100%;grid-template-columns:1fr auto"><span><b>家人共用</b><span>${esc(txt)}${code?`・家庭代碼 ${esc(code)}`:''}</span></span><span class="go">›</span></button>`;
   $('#syncOpen').onclick=openSheet;
 }

@@ -9,5 +9,6 @@ window.APP_CONFIG = {
     messagingSenderId: "514802791093",
     appId: "1:514802791093:web:fa9f1d7e5bd5fe7479c4fc"
   },
+  familyCode: "KO9LP-X0LR7-OG46H-80NB2",  // 全家共用的庫存位置，打開 App 就自動同步
   googleMapsKey: ""    // 門牌定位：使用者決定不做（需綁卡）
 };
