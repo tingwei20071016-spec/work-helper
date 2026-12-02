@@ -1,0 +1,25 @@
+name: 中午提醒
+
+on:
+  schedule:
+    - cron: '40 3 * * *'   # UTC 03:40 = 台灣 11:40，程式會等到 12:00 才送出
+  workflow_dispatch:
+    inputs:
+      message:
+        description: '要傳的內容（空白就用預設的「辛苦了！要記得準時吃飯喔」）'
+        required: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save web-push@3.6.7
+      - run: node .github/scripts/lunch.mjs
+        env:
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          MSG: ${{ inputs.message }}

@@ -59,11 +59,15 @@ function setCode(c,isNew){code=c;try{c?localStorage.setItem(FKEY,c):localStorage
   unsub.forEach(f=>f());unsub=[];remote={};remoteMeta=null;status='off';card();
   if(c)connect(isNew);}
 
+let fsReady=null;
+function ensureFs(){return fsReady||(fsReady=(async()=>{
+  if(!window.firebase){await loadScript(`https://www.gstatic.com/firebasejs/${V}/firebase-app-compat.js`);await loadScript(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore-compat.js`);}
+  if(!fs){firebase.initializeApp(CFG.firebase);fs=firebase.firestore();try{await fs.enablePersistence({synchronizeTabs:true});}catch(e){}}
+})().catch(e=>{fsReady=null;throw e;}));}
 async function connect(isNew){
   status='connecting';card();
   try{
-    if(!window.firebase){await loadScript(`https://www.gstatic.com/firebasejs/${V}/firebase-app-compat.js`);await loadScript(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore-compat.js`);}
-    if(!fs){firebase.initializeApp(CFG.firebase);fs=firebase.firestore();try{await fs.enablePersistence({synchronizeTabs:true});}catch(e){}}
+    await ensureFs();
   }catch(e){status=navigator.onLine?'error':'offline';card();return;}
   const fam=fs.collection('families').doc(code);
   let first=true;
@@ -96,4 +100,39 @@ if(enabled){
   window.addEventListener('offline',()=>{if(code){status='offline';card();}});
   card(); if(code) connect(false);
 }
+
+/* ---------- 中午 12 點提醒（Web Push） ---------- */
+const PUB=CFG.vapidPublicKey;
+const lc=$('#lunchCard');
+const pushOK='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
+const standalone=window.navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const b64=s=>{const p='='.repeat((4-s.length%4)%4);const r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)));};
+async function hashId(t){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return 'sub_'+[...new Uint8Array(h)].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('');}
+async function currentSub(){try{const reg=await navigator.serviceWorker.ready;return await reg.pushManager.getSubscription();}catch(e){return null;}}
+async function lunchCard(){
+  if(!lc||!PUB||!enabled||!code) return;
+  const tile=(txt,btn)=>`<div class="tile" style="grid-template-columns:1fr auto"><span><b>中午 12 點提醒</b><span>${txt}</span></span>${btn||''}</div>`;
+  if(!pushOK){lc.innerHTML=tile(isIOS&&!standalone?'要先把 App 加入主畫面，從主畫面打開後才能開啟提醒。':'這支手機的瀏覽器不支援通知。');return;}
+  const sub=Notification.permission==='granted'?await currentSub():null;
+  if(sub){lc.innerHTML=tile('已開啟：每天中午會收到「辛苦了！要記得準時吃飯喔」','<button class="btn" id="lunchOff" style="flex:none;padding:8px 12px">關閉</button>');
+    $('#lunchOff').onclick=async()=>{try{const id=await hashId(sub.endpoint);await sub.unsubscribe();await ensureFs();await fs.collection('families').doc(code).collection('meta').doc(id).delete();window.__inv.toast('已關閉中午提醒');}catch(e){window.__inv.toast('關閉失敗，請再試一次');}lunchCard();};
+    return;}
+  if(Notification.permission==='denied'){lc.innerHTML=tile('通知被關掉了。請到 iPhone「設定」→「通知」→「工作助手」打開允許通知。');return;}
+  lc.innerHTML=tile('每天中午提醒你吃飯','<button class="btn primary" id="lunchOn" style="flex:none;padding:8px 12px">開啟</button>');
+  $('#lunchOn').onclick=async()=>{
+    try{
+      const perm=await Notification.requestPermission();
+      if(perm!=='granted'){window.__inv.toast('沒有允許通知，所以無法提醒');lunchCard();return;}
+      const reg=await navigator.serviceWorker.ready;
+      const s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(PUB)});
+      await ensureFs();
+      await fs.collection('families').doc(code).collection('meta').doc(await hashId(s.endpoint)).set({type:'push',sub:JSON.stringify(s.toJSON()),at:Date.now(),device:navigator.userAgent.slice(0,120)});
+      reg.showNotification('工作助手',{body:'中午提醒已開啟，每天 12 點見！',icon:'icons/icon-192.png'});
+      window.__inv.toast('已開啟中午提醒');
+    }catch(e){window.__inv.toast('開啟失敗：'+(e&&e.message||e));}
+    lunchCard();
+  };
+}
+lunchCard();
 })();

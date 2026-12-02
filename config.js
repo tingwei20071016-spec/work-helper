@@ -10,5 +10,6 @@ window.APP_CONFIG = {
     appId: "1:514802791093:web:fa9f1d7e5bd5fe7479c4fc"
   },
   familyCode: "KO9LP-X0LR7-OG46H-80NB2",  // 全家共用的庫存位置，打開 App 就自動同步
+  vapidPublicKey: "BGQqXTabF2Z73xcBoQ8u9v-MUEAFXo-A9O7BN4Lh2wWkaBT7K_l_ecjA5x5rL4m79oUoGZNrmUMzqw8qwSKwjDQ",  // 中午提醒的公開金鑰（私密金鑰放在 GitHub Secrets）
   googleMapsKey: ""    // 門牌定位：使用者決定不做（需綁卡）
 };

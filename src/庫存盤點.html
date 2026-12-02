@@ -94,6 +94,14 @@ h1{font-size:1.35rem;margin:0;letter-spacing:.02em}
 .tile b{font-size:1.15rem;display:block;color:var(--fg)}
 .tile span{font-size:.85rem;color:var(--muted)}
 .tile .go{font-size:1.4rem;color:var(--muted)}
+.wx{background:var(--steel);color:var(--bg);border-radius:18px;padding:16px 18px;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center}
+.wx .place{font-size:.85rem;opacity:.8}
+.wx .temp{font-size:2.4rem;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.wx .cond{font-size:.95rem}
+.wx .rain{text-align:right;font-variant-numeric:tabular-nums}
+.wx .rain b{display:block;font-size:1.8rem;line-height:1.1}
+.wx .rain span{font-size:.8rem;opacity:.85}
+.wx .foot{grid-column:1/-1;font-size:.75rem;opacity:.7}
 .back{border:0;background:none;color:var(--steel);font-weight:600;padding:4px 0;font-size:.95rem}
 .top .left{display:flex;align-items:baseline;gap:12px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px}
@@ -148,6 +156,8 @@ a.btn{text-align:center;text-decoration:none;display:block}
 <div class="wrap" id="vHome" hidden>
   <div class="home">
     <div><h1>今天要做什麼？</h1><p id="homeDate"></p></div>
+    <div id="wx" hidden></div>
+    <div id="lunchCard"></div>
     <a class="tile" href="#inventory"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg></span><span><b>庫存盤點</b><span id="homeInv">零件、發電機、電瓶數量</span></span><span class="go">›</span></a>
     <a class="tile r" href="#route"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/></svg></span><span><b>路線規劃</b><span id="homeRoute">輸入今天要去的地方，排出最順路的走法</span></span><span class="go">›</span></a>
     <div id="syncCard"></div>
@@ -555,5 +565,38 @@ function show(){const h=location.hash.replace('#','');
   window.scrollTo(0,0);}
 window.addEventListener('hashchange',show);show();
 window.__route={optimize,minutes,locate,P,parseAddr,GEO};
+})();
+</script>
+<script>
+/* ---- 首頁：桃園天氣（Open-Meteo 免費天氣資料，不需金鑰） ---- */
+(function(){
+const el=document.getElementById('wx');if(!el)return;
+const WKEY='wx.v1';
+const CODES={0:'晴天',1:'大致晴朗',2:'多雲',3:'陰天',45:'有霧',48:'有霧',51:'毛毛雨',53:'毛毛雨',55:'毛毛雨',61:'小雨',63:'下雨',65:'大雨',66:'凍雨',67:'凍雨',80:'陣雨',81:'陣雨',82:'大陣雨',95:'雷雨',96:'雷雨',99:'雷雨'};
+function draw(d){
+  const now=new Date();const hh=now.getHours();
+  const hrs=d.hourly.time.map((t,i)=>({h:+t.slice(11,13),day:t.slice(0,10),p:d.hourly.precipitation_probability[i]}));
+  const today=d.daily.time[0];
+  const rest=hrs.filter(x=>x.day===today&&x.h>=hh).map(x=>x.p);
+  const restMax=rest.length?Math.max(...rest):d.daily.precipitation_probability_max[0];
+  el.innerHTML=`<div class="wx"><div><div class="place">桃園・現在</div><div class="temp">${Math.round(d.current.temperature_2m)}°</div><div class="cond">${CODES[d.current.weather_code]||''}・今天 ${Math.round(d.daily.temperature_2m_min[0])}°～${Math.round(d.daily.temperature_2m_max[0])}°</div></div>
+  <div class="rain"><span>${hh>=18?'今晚':'今天接下來'}降雨機率</span><b>${restMax}%</b><span>全天最高 ${d.daily.precipitation_probability_max[0]}%</span></div>
+  <div class="foot">資料來源 Open-Meteo・${String(new Date(d._at).getHours()).padStart(2,'0')}:${String(new Date(d._at).getMinutes()).padStart(2,'0')} 更新</div></div>`;
+  el.hidden=false;
+}
+async function load(){
+  let c=null;try{c=JSON.parse(localStorage.getItem(WKEY));}catch(e){}
+  if(c){try{draw(c);}catch(e){}}
+  if(c&&Date.now()-c._at<30*60*1000)return;
+  try{
+    const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=24.99&longitude=121.30&current=temperature_2m,weather_code&hourly=precipitation_probability&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTaipei&forecast_days=1');
+    const d=await r.json();if(!d.current)return;d._at=Date.now();
+    try{localStorage.setItem(WKEY,JSON.stringify(d));}catch(e){}
+    draw(d);
+  }catch(e){}
+}
+load();
+window.addEventListener('hashchange',()=>{if(!location.hash||location.hash==='#home')load();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});
 })();
 </script>
